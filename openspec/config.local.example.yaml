@@ -1,0 +1,19 @@
+# Per-user environment overrides
+#
+# HOW TO USE:
+#   1. Copy this file to openspec/config.local.yaml  (it is gitignored — safe to edit freely)
+#   2. Uncomment and set only the values that differ from your environment
+#   3. Sub-agents read config.local.yaml FIRST, then fall back to config.yaml defaults
+#      (.agents/contracts/sub-agent-contract.md § "CLI Commands — Platform-Aware")
+#
+# IMPORTANT: Never commit config.local.yaml. It is gitignored by design.
+
+environment:
+  # Your platform. Informational — used for documentation and future tooling.
+  # Values: "mac" | "linux" | "wsl" | "windows"
+  # platform: "wsl"
+
+  # GitHub CLI command.
+  #   Mac / Linux / Windows native PowerShell or cmd → "gh"  (this is the default)
+  #   Windows + WSL, gh installed only on the Windows host  → "wsl.exe gh"
+  # gh_command: "wsl.exe gh"

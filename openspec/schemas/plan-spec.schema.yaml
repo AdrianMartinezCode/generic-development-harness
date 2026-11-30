@@ -1,0 +1,186 @@
+# Plan-Spec Schema — openspec/changes/<change-name>/plan-spec.yaml, authored by the Planner in
+# PLAN; the orchestrator validates it before the approve-plan gate and again before BUILD,
+# re-prompting the Planner on failure (.agents/workflows/adaptive.md § 2.5).
+# Spine nodes `plan-approval`, `build`, `verify` are REQUIRED — the guardrail floor:
+#   #1 verify-always, #2 plan-approval gate, #3 PR diff-review gate,
+#   #4 main human-only (pr.base pinned to development), #5 max_parallel_builders cap.
+
+type: object
+additionalProperties: false
+required:
+  - change
+  - approach
+  - harness_only
+  - escalate_to_epic
+  - parallel_builders
+  - reflection_depth
+  - acceptance_criteria_ref
+  - nodes
+properties:
+  change:
+    type: string
+    description: "Kebab-case change identifier (the openspec/changes/<change> folder name)."
+  approach:
+    type: string
+    description: "One-line chosen approach; mirrors the selected approach in proposal.md."
+  harness_only:
+    type: boolean
+    description: >-
+      True when harness/artifact-only per .agents/templates/workflow-base.md § "Harness-only Bypass";
+      never waives the human PR approval before the MERGE step (guardrail #3).
+  harness_only_override_reason:
+    type: string
+    minLength: 1
+    description: >-
+      OPTIONAL. One-sentence reason required by .agents/templates/workflow-base.md
+      § "Symmetric reason-tracking" whenever `harness_only` is an operator OVERRIDE of the auto-detect
+      result (either direction); absent means no override. A DATA KEY, not a YAML comment.
+  escalate_to_epic:
+    type: boolean
+    description: >-
+      PLAN's epic-scale determination. When true, the approve-plan gate hands off to
+      .agents/workflows/epic.md and adaptive BUILD/VERIFY do NOT run.
+  parallel_builders:
+    type: integer
+    minimum: 1
+    maximum: 3
+    description: >-
+      Max concurrent Builder spawns within a build group: >= 1 and <= pipeline.max_parallel_builders
+      (default 3). Clamped by the Planner, re-clamped by .agents/protocols/parallel-dispatch.md (guardrail #5).
+  reflection_depth:
+    type: string
+    enum: [light, full]
+    description: "Per-change reflection depth (.agents/protocols/reflection.md); overrides pipeline.reflection_depth."
+  acceptance_criteria_ref:
+    type: string
+    description: "Pointer to the acceptance criteria VERIFY checks against (e.g., 'proposal.md#acceptance-criteria')."
+  nodes:
+    type: array
+    description: >-
+      The BUILD DAG. The spine ids (plan-approval, build, verify) are REQUIRED (allOf 'contains'
+      rules below); the build node's spawn list is authored dynamically.
+    minItems: 3
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+      properties:
+        id:
+          type: string
+          description: "Node identifier; each spine id (plan-approval, build, verify) appears exactly once."
+        type:
+          type: string
+          enum: [human-gate, build, verify]
+          description: "human-gate => plan-approval; build => the dynamic spawn node; verify => Sentinel."
+        # --- build-node-only fields ---
+        spawns:
+          type: array
+          description: >-
+            Ordered BUILD spawn list (build node only); same `group` runs in parallel (clamped to
+            parallel_builders), lower `group` first.
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - role
+              - group
+              - scope
+            properties:
+              role:
+                type: string
+                enum: [builder, architect, designer, misioner]
+                description: >-
+                  builder (>= 1 required across the list); the others are ON-DEMAND
+                  only — valid only when the plan explicitly names them.
+              group:
+                type: integer
+                minimum: 0
+                description: "Execution group, ascending; on-demand architect/designer typically group 0."
+              scope:
+                type: string
+                description: "Files / component / interface this spawn owns."
+              independent:
+                type: boolean
+                default: false
+                description: "When true within a group, eligible for parallel dispatch (clamped to parallel_builders)."
+              model:
+                type: string
+                enum: [sonnet, opus, haiku]
+                description: 'Optional; set by .agents/protocols/dispatch-profiles.md § "Rubric".'
+              effort:
+                type: string
+                enum: [low, medium, high, xhigh, max]
+                description: "Optional; set by the same rubric."
+              target_repo:
+                type: string
+                pattern: "^(?!.*[.][Gg][Ii][Tt]$)[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+                description: "Other repo's owner/name (never this repo); misioner only."
+            if: { properties: { role: { const: misioner } } }
+            then: { required: [target_repo] }
+            else: { properties: { target_repo: false } }
+          # At least one builder must be present in the spawn list.
+          contains:
+            type: object
+            required: [role]
+            properties:
+              role:
+                const: builder
+          minContains: 1
+        interaction:
+          type: string
+          description: "How the spawned agents hand off / share artifacts."
+        pr:
+          type: object
+          additionalProperties: false
+          description: "PR contract for the build node; BUILD ends by opening a PR to development."
+          required:
+            - base
+          properties:
+            base:
+              type: string
+              const: development
+              description: "PR target branch — MUST be 'development' (never 'main'); guardrails #3, #4."
+            title_seed:
+              type: string
+              description: "Seed for the PR title (e.g., the change name)."
+
+# --- Spine + conditional-shape enforcement ---
+allOf:
+  # Guardrails #1, #2: the three spine node ids MUST each be present.
+  - properties:
+      nodes:
+        contains:
+          properties:
+            id: { const: plan-approval }
+            type: { const: human-gate }
+          required: [id, type]
+        minContains: 1
+  - properties:
+      nodes:
+        contains:
+          properties:
+            id: { const: build }
+            type: { const: build }
+          required: [id, type]
+        minContains: 1
+  - properties:
+      nodes:
+        contains:
+          properties:
+            id: { const: verify }
+            type: { const: verify }
+          required: [id, type]
+        minContains: 1
+  # The build node MUST carry spawns + pr (with pr.base == development).
+  - properties:
+      nodes:
+        items:
+          if:
+            properties:
+              type: { const: build }
+            required: [type]
+          then:
+            required: [spawns, pr]

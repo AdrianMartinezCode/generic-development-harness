@@ -1,0 +1,41 @@
+# Markdownlint configuration for the harness (and any project applying it).
+# See: https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+
+# Enable all rules by default; override specific rules below.
+default: true
+
+# MD003 — Heading style: enforce ATX (# Heading) over Setext (Heading\n===).
+MD003:
+  style: "atx"
+
+# MD013 — Line length: disabled. Tables and code blocks routinely exceed 80 chars.
+MD013: false
+
+# MD024 — Duplicate headings: allow duplicates under different parent sections.
+MD024:
+  siblings_only: true
+
+# MD025 — Single H1: allow H1 after YAML frontmatter (frontmatter name != title).
+MD025:
+  front_matter_title: ""
+
+# MD026 — Trailing punctuation in headings: disabled. Headings like
+# "## Sub-Agent Result Contract (JSON envelope)" are intentional.
+MD026: false
+
+# MD033 — Inline HTML: disabled. Skill reference files and sync annotations use HTML comments.
+MD033: false
+
+# MD036 — Emphasis as heading: disabled. Role files use italic subtitles after H1.
+MD036: false
+
+# MD032 — Blank lines around lists: disabled. Harness files are dense by design (a trigger sentence followed
+# directly by reference bullets; gate options inside blockquotes).
+MD032: false
+
+# MD041 — First line must be an H1: disabled. Adapters (CLAUDE.md, .claude/rules/*, .claude/commands/*), rule files
+# and thin workflow stubs are deliberately headless pointers.
+MD041: false
+
+# MD029 — Ordered list prefix: disabled. Numbered steps keep their numbers across interrupting paragraphs.
+MD029: false

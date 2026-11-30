@@ -1,0 +1,94 @@
+# Release-Spec Schema — the per-release manifest contract
+#
+# Structure of openspec/changes/release-<YYYY-MM-DD-NN>/release-spec.yaml, authored by the Release-Planner in
+# /flow:release (.agents/workflows/release.md), validated before the approve-release gate and merged to development by
+# the openspec-only artifact PR: the classified commit, the proposed version, the changelog and the promotion PR to
+# main. Algorithm and version rules: .agents/skills/release-planner/SKILL.md. The human merges the promotion PR, tags
+# and deploys; no agent does. Registry: openspec/releases/registry.md (one row per release id).
+# Format: YAML (JSON-Schema vocabulary).
+
+type: object
+additionalProperties: false
+required:
+  - release_id
+  - version
+  - bump
+  - classified_sha
+  - changelog
+  - pr
+  - human_steps
+properties:
+  release_id:
+    type: string
+    pattern: "^release-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}$"
+    description: >-
+      release-<YYYY-MM-DD-NN> (ISO date + zero-padded same-day counter); matches the change folder and the registry row.
+  version:
+    type: string
+    pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    description: "The proposed semver; the human tags v<version> on main after merging."
+  previous_tag:
+    type: string
+    pattern: "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+    description: "The baseline tag on origin/main; absent on the first release."
+  bump:
+    type: string
+    enum: [major, minor, patch, initial]
+    description: "Derived from Conventional Commits in the delta per § \"Version rules\"; `initial` when no v* tag exists."
+  classified_sha:
+    type: string
+    pattern: "^[0-9a-f]{40}$"
+    description: >-
+      The origin/development commit this plan classified (full 40-hex SHA). chore/release-<id> is cut here; the
+      promotion branch release/<id> is pinned at the artifact PR's merge commit, which may add only the artifact commit.
+  changelog:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - summary
+      properties:
+        type:
+          type: string
+          enum: [breaking, feat, fix, other]
+        summary:
+          type: string
+          description: "The commit subject, without its Conventional Commits prefix."
+        ref:
+          type: string
+          description: "PR number or commit SHA."
+  decisions:
+    type: array
+    items:
+      type: string
+    description: "Named decisions for the gate: a pending hotfix, an open PR against main, an ambiguous bump."
+  pr:
+    type: object
+    additionalProperties: false
+    required:
+      - title
+      - base
+      - head
+    description: >-
+      The promotion PR — opened after the artifact PR merged, never merged by an agent; exception 1 of
+      .agents/protocols/git-lifecycle.md § "Main Branch — Hard Safety Rule". Its URL lands in the registry when the next
+      release run flips the row.
+    properties:
+      title:
+        type: string
+        pattern: "^release: v[0-9]+\\.[0-9]+\\.[0-9]+"
+      base:
+        type: string
+        const: main
+      head:
+        type: string
+        pattern: "^release/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}$"
+  human_steps:
+    type: array
+    minItems: 1
+    items:
+      type: string
+    description: "Human-run steps in order, as written in the promotion PR body: merge with --merge, tag, deploy."

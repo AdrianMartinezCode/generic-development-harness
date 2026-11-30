@@ -1,0 +1,153 @@
+# Hotfix-Spec Schema — the per-hotfix manifest contract
+#
+# Structure of openspec/changes/hotfix-<YYYY-MM-DD-NN>/hotfix-spec.yaml, authored by the Hotfix-Surgeon in
+# /flow:hotfix (.agents/workflows/hotfix.md) and validated before the approve-hotfix gate (the workflow's ONLY gate).
+# Fix-and-open-only agent output: scope evidence, read-only grounding, the proposed patch version, the one PR opened
+# against main, human-run steps, and the back-sync command. The human merges with --merge (never squash), deploys per
+# the project's runbook and applies the tag. No agent ever writes a tag.
+# Registry: openspec/hotfixes/registry.md; openspec/releases/registry.md is read, never written.
+# Mirror-image of plan-spec.schema.yaml: there pr.base is `const: development`, here `const: main`.
+# Format: YAML (JSON-Schema vocabulary).
+
+type: object
+additionalProperties: false
+required:
+  - hotfix_id
+  - slug
+  - grounding
+  - scope_evidence
+  - pr
+  - human_steps
+  - backsync
+properties:
+  hotfix_id:
+    type: string
+    pattern: "^hotfix-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}$"
+    description: >-
+      hotfix-<YYYY-MM-DD-NN> (ISO date + zero-padded same-day counter); matches the change folder and the registry row.
+  slug:
+    type: string
+    pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+    description: >-
+      Kebab-case name: worktree .worktrees/hotfix-<slug>, branch and PR head hotfix/<slug>, back-sync
+      `/flow:hotfix back-sync <slug>`.
+  version:
+    type: string
+    pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    description: >-
+      The proposed next PATCH per .agents/skills/release-planner/SKILL.md § "Version rules". OPTIONAL by design: omit it
+      when a release is pending (an open release PR against main, OR the newest openspec/releases/registry.md row on
+      origin/development is `planned` AND its tag does not exist) — the gate surfaces the pending release and the human decides.
+  grounding:
+    type: object
+    additionalProperties: false
+    required:
+      - grounded
+      - explorers
+      - summary
+    description: >-
+      Evidence from the read-only grounding phase: at most 3 explorers in exactly ONE pass; not grounded ⇒ the run stops.
+    properties:
+      grounded:
+        type: boolean
+        description: "False means the run stopped and surfaced — no fix is written on an ungrounded cause."
+      explorers:
+        type: integer
+        minimum: 0
+        maximum: 3
+        description: "Read-only explorers spawned (hard cap 3)."
+      passes:
+        type: integer
+        const: 1
+        description: "Grounding passes — ALWAYS 1; a second pass is prohibited."
+      summary:
+        type: string
+        description: "Summary-only evidence; explorers never return raw log dumps."
+  scope_evidence:
+    type: object
+    additionalProperties: false
+    required:
+      - files_changed
+      - lines_changed
+      - decline_conditions_checked
+    description: >-
+      The binding scope guard's evidence, measured TWICE: estimated in Phase 0 before anything is provisioned,
+      re-checked in Phase 2 with `git diff --numstat`. A breach RE-OPENS the approve-hotfix gate.
+    properties:
+      files_changed:
+        type: integer
+        minimum: 0
+        description: >-
+          Source files changed (excluding lockfiles and generated output). > 5 files OR > 200 changed lines declines
+          unless override_reason is set; uncapped here so an overridden run stays representable.
+      lines_changed:
+        type: integer
+        minimum: 0
+        description: "Changed lines (added + removed), same exclusions; see files_changed."
+      decline_conditions_checked:
+        type: array
+        minItems: 6
+        uniqueItems: true
+        items:
+          type: string
+          enum:
+            - interface-contract-change
+            - infrastructure-or-store-change
+            - data-migration-or-backfill
+            - new-service-or-package
+            - tdd-content-section-edit
+            - multiple-deployables
+        description: >-
+          The hard-decline conditions of .agents/workflows/hotfix.md § "Phase 0: Scope guard". All MUST be listed — the
+          array records that each was CHECKED, so an unchecked condition is a schema failure.
+      override_reason:
+        type: string
+        description: "The human's override at the gate, verbatim. Present ONLY when the human overrode a breach."
+  pr:
+    type: object
+    additionalProperties: false
+    required:
+      - title
+      - base
+      - head
+    description: >-
+      The single PR this run opens — opened, never merged; the run's sole main-targeting action per
+      .agents/protocols/git-lifecycle.md § "Main Branch — Hard Safety Rule".
+    properties:
+      title:
+        type: string
+        pattern: "^(fix|hotfix)(\\([^)]+\\))?: .+"
+        description: "A hotfix is `fix:` by construction — hence the patch bump."
+      base:
+        type: string
+        const: main
+      head:
+        type: string
+        pattern: "^hotfix/.+"
+        description: "hotfix/<slug>, stated explicitly on `gh pr create`, never inferred."
+      url:
+        type: string
+        description: "Backfilled after the PR is opened."
+  human_steps:
+    type: array
+    items:
+      type: string
+    description: >-
+      Human-run steps in order, as written in the PR body: merge with --merge, deploy per the project's runbook, the
+      exact tag commands, the back-sync invocation. Agents run none of them.
+  backsync:
+    type: object
+    additionalProperties: false
+    required:
+      - command
+    description: >-
+      The Phase 5 back-sync — a SECOND INVOCATION after the human merge: branch off origin/main, merge
+      origin/development, one PR to development. /flow:release will not start while one is outstanding.
+    properties:
+      command:
+        type: string
+        pattern: "^/flow:hotfix back-sync .+"
+        description: "The exact invocation printed at the terminal state."
+      pr_url:
+        type: string
+        description: "Backfilled by the second invocation; its absence means the back-sync is outstanding."

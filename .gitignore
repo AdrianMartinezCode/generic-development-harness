@@ -1,0 +1,19 @@
+# Harness — per-change worktrees and personal overrides
+.worktrees/
+.claude/worktrees/
+.claude/settings.local.json
+openspec/config.local.yaml
+
+# Optional codebase-memory-mcp index
+.codebase-memory/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Python (harness scripts)
+__pycache__/
+*.pyc

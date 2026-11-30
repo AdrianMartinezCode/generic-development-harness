@@ -1,0 +1,115 @@
+# Router semantics: .agents/agents.md § "Routing Decision Tree".
+#
+# TEMPLATE STATE: `framework.mode: "framework"` + `project.name: "your-project-name"` + `<YOUR_*>` placeholders
+# mean this harness has not been applied to a project yet. Run `/flow:init` (Founder,
+# .agents/skills/openspec-init/SKILL.md) to detect the stack, fill the placeholders and flip the mode to "applied".
+framework:
+  mode: "framework"
+  version: "0.1.0"
+  name: "generic-development-harness"
+  description: >
+    Project-agnostic Spec-Driven Development (SDD) agent harness: a delegate-only orchestrator, sub-agent roles,
+    skills, protocols and workflows, with `openspec/` as the artifact store.
+  layout:
+    harness: .agents
+    adapters: [CLAUDE.md, AGENTS.md, .claude]
+
+project:
+  name: "your-project-name"
+  description: >
+    <YOUR_PROJECT_DESCRIPTION>
+  stack:
+    - "<YOUR_LANGUAGE>"
+    - "<YOUR_FRAMEWORK>"
+  layout:
+    orchestration: ".agents/agents.md"
+    workflows: .agents/workflows
+    roles: .agents/roles
+    skills: .agents/skills
+    protocols: .agents/protocols
+    contracts: .agents/contracts
+    context: .agents/context
+    openspec: openspec  # Do not change
+    bugs: openspec/bugs
+    docs: docs
+    tdd_docs: technical-design-document  # optional — Technical Design Document root; absent folder ⇒ TDD steps skip
+    epic_briefs: docs/epics
+    adr: docs/adr
+    source: "<YOUR_SOURCE_DIR>"  # e.g. src, app, packages — add more logical areas as needed
+    tests: "<YOUR_TESTS_DIR>"
+  build_command: "<YOUR_BUILD_COMMAND>"        # e.g. "npm run build"; "" when the stack has no build step
+  typecheck_command: "<YOUR_TYPECHECK_COMMAND>"  # e.g. "npm run typecheck"; "" when not applicable
+  test_command: "<YOUR_TEST_COMMAND>"          # e.g. "npm test", "pytest", "cargo test"
+  lint_command: "<YOUR_LINT_COMMAND>"          # e.g. "npm run lint", "ruff check ."; "" when not applicable
+
+conventions:
+  naming:
+    roles: "lowercase.md in .agents/roles/"
+    skills: "kebab-case/SKILL.md in .agents/skills/"
+    changes: "kebab-case folder names in openspec/changes/"
+    workflows: "kebab-case in .agents/workflows/"
+  code_style:
+    language: "<YOUR_LANGUAGE>"
+    formatter: "<YOUR_FORMATTER>"  # e.g. "prettier — printWidth 100", "black", "rustfmt"
+  branching: "`development` is the integration branch; feature branches off development; release PRs go development → main; hotfix branches off main"
+
+artifact_store:
+  mode: openspec
+
+rules:
+  proposal:
+    - "Must include rollback plan"
+    - "Must include success criteria"
+    - "Must reference concrete file paths in Affected Areas"
+    - "Scope section must list both in-scope and out-of-scope items"
+  design:
+    - "Every decision must have rationale and alternatives considered"
+    - "Use concrete file paths"
+    - "Follow existing project patterns unless the change explicitly addresses them"
+    - "Include ASCII or mermaid diagrams for data flow"
+  tasks:
+    - "Phase organization: Foundation → Core → Integration → Testing → Cleanup"
+    - "Each task must be specific, actionable, verifiable, and small"
+    - "Tasks ordered by dependency — Phase N does not depend on Phase N+1"
+    - "Each task references concrete file paths"
+    - "Keep tasks completable in one session"
+  apply:
+    - "Read the acceptance criteria your build.spawns entry owns before implementing"
+    - "Follow design decisions"
+    - "Match existing code patterns"
+    - "Mark tasks complete in plan.md as you go"
+    - "Report deviations from design — never silently change approach"
+    - "Code comments: only the strictly necessary. Default none. Add only when WHY is non-obvious. Keep as brief as the info allows (multi-line OK if needed). Prefer pointers to openspec, TDD or ADR sections over re-explaining in code."
+  verify:
+    - "Check completeness (all tasks done)"
+    - "Check correctness (implementation matches proposal.md / plan acceptance criteria)"
+    - "Check coherence (design decisions followed)"
+    - "Categorize issues: CRITICAL (must fix), WARNING (should fix), SUGGESTION (nice to have)"
+    - "Do NOT fix issues — only report them"
+  archive:
+    - "Never archive changes with CRITICAL verification issues"
+    - "Auto-archive applies only to clean PASS verdicts; PASS_WITH_WARNINGS requires human review and warning triage"
+    - "Use ISO date prefix YYYY-MM-DD for archive folders"
+    - "Archive is audit trail — never delete or modify archived changes"
+
+environment:
+  platform: "auto"
+  gh_command: "gh"
+
+router:
+  workflow: ".agents/workflows/adaptive.md"
+  fast_workflow: ".agents/workflows/fast.md"
+  epic_workflow: ".agents/workflows/epic.md"
+  release_workflow: ".agents/workflows/release.md"
+  hotfix_workflow: ".agents/workflows/hotfix.md"
+
+pipeline:
+  auto_archive: true
+  fast_track_enabled: true
+  parallel_tasks: true
+  max_parallel_builders: 3
+  rework_max_iterations: 2
+  reflection_enabled: true
+  reflection_depth: "full"
+  feature_validation: false
+  bug_fix_protocol: true

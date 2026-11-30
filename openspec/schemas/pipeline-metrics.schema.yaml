@@ -1,0 +1,90 @@
+# Pipeline Metrics Schema — openspec/changes/<change-name>/pipeline-metrics.yaml, one per run:
+# the orchestrator appends a phase entry after each sub-agent envelope; aggregate fields are
+# populated after the pipeline completes (final verify or archive).
+
+type: object
+required:
+  - change_name
+  - workflow_type
+  - phases
+  - total_phases
+  - total_rework_count
+  - final_verdict
+properties:
+  change_name:
+    type: string
+    description: "Kebab-case identifier of the change (e.g., 'add-user-export')"
+  workflow_type:
+    type: string
+    enum: [adaptive, epic]
+    description: "The workflow used (`adaptive` = PLAN→BUILD→VERIFY; `epic` = the epic executor)"
+  phases:
+    type: array
+    description: "Ordered phase entries, one per sub-agent invocation"
+    items:
+      type: object
+      required:
+        - phase
+        - role
+        - started_at
+        - completed_at
+        - duration_seconds
+        - status
+        - artifact_count
+        - rework_iteration
+      properties:
+        phase:
+          type: string
+          enum: [explore, propose, specs, design, apply, verify, merge, archive]
+          description: "The pipeline phase name"
+        role:
+          type: string
+          description: "The sub-agent role that executed this phase (e.g., 'Scout', 'Builder')"
+        started_at:
+          type: string
+          format: date-time
+          description: "ISO 8601 timestamp when the phase delegation started"
+        completed_at:
+          type: string
+          format: date-time
+          description: "ISO 8601 timestamp when the sub-agent returned its envelope"
+        duration_seconds:
+          type: number
+          description: "Wall-clock duration of the phase in seconds"
+        status:
+          type: string
+          enum: [ok, warning, blocked, failed]
+          description: "The status from the sub-agent's result envelope"
+        confidence:
+          type: string
+          enum: [high, medium, low]
+          description: "Confidence from the envelope (present when reflection is enabled)"
+        artifact_count:
+          type: integer
+          description: "Number of artifacts produced by this phase"
+        rework_iteration:
+          type: integer
+          default: 0
+          description: "Rework iteration number (0 = first run, 1 = first rework, etc.)"
+        model:
+          type: string
+          enum: [haiku, sonnet, opus]
+          description: 'Model passed to the spawn (.agents/protocols/dispatch-profiles.md § "Rubric")'
+        effort:
+          type: string
+          enum: [low, medium, high, xhigh, max]
+          description: "Effort passed to the spawn"
+        dispatch_reason:
+          type: string
+          description: "Signals from the brief's Dispatch: line"
+  # --- Aggregate fields (populated after pipeline completion) ---
+  total_phases:
+    type: integer
+    description: "Total number of phase entries in the phases array"
+  total_rework_count:
+    type: integer
+    description: "Total number of rework iterations across all phases"
+  final_verdict:
+    type: string
+    enum: [PASS, PASS_WITH_WARNINGS, FAIL, incomplete]
+    description: "The final verification verdict for the pipeline run"
